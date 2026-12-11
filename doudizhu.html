@@ -145,6 +145,39 @@
     background: linear-gradient(135deg,#43a047,#2e7d32);
   }
 
+  /* ============ 难度选择 ============ */
+  .diffseg { display: inline-flex; gap: 4px; }
+  .diffseg button {
+    background: rgba(255,255,255,.12); color: #cfd8dc; border: none;
+    border-radius: 6px; padding: 4px 9px; font-size: 12px; cursor: pointer;
+  }
+  .diffseg button.on { background: #ffd54f; color: #4e342e; font-weight: 700; }
+
+  #startOverlay {
+    position: fixed; inset: 0; background: rgba(4,20,14,.82);
+    display: flex; align-items: center; justify-content: center; z-index: 70;
+  }
+  #startPanel {
+    text-align: center; padding: 30px 26px;
+    background: linear-gradient(160deg,#263238,#1b262c);
+    border: 1px solid rgba(255,255,255,.15); border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: pop .3s ease;
+  }
+  #startPanel .gt { font-size: 30px; font-weight: 800; letter-spacing: 4px; }
+  #startPanel .gs { margin-top: 8px; font-size: 13px; color: #b0bec5; }
+  .diff-btns { display: flex; flex-direction: column; gap: 12px; margin: 22px 0 14px; }
+  .diff-btns button {
+    border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06);
+    color: #fff; border-radius: 12px; padding: 12px 18px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 3px; text-align: left; min-width: 230px;
+    transition: transform .12s, border-color .12s;
+  }
+  .diff-btns button:hover { transform: translateY(-2px); border-color: #ffd54f; }
+  .diff-btns button b { font-size: 16px; }
+  .diff-btns button span { font-size: 12px; color: #90a4ae; }
+  .diff-btns button.rec { border-color: #43a047; background: rgba(67,160,71,.12); }
+  #startPanel .gs2 { font-size: 11px; color: #607d8b; }
+
   /* ============ Toast ============ */
   #toast {
     position: fixed; top: 42%; left: 50%; transform: translateX(-50%);
@@ -180,6 +213,11 @@
   <span class="title">🃏 斗地主</span>
   <span class="stat">倍数 ×<span id="mult">1</span></span>
   <span class="stat">积分 <span id="score0">0</span>/<span id="score1">0</span>/<span id="score2">0</span></span>
+  <span class="diffseg" id="diffSeg">
+    <button data-d="easy">易</button>
+    <button data-d="normal">中</button>
+    <button data-d="hard">难</button>
+  </span>
   <span class="spacer"></span>
   <button id="btnNew">🔄 新局</button>
 </header>
@@ -229,6 +267,19 @@
   </div>
 </div>
 
+<div id="startOverlay">
+  <div id="startPanel">
+    <div class="gt">🃏 斗地主</div>
+    <div class="gs">选择难度开始游戏</div>
+    <div class="diff-btns">
+      <button data-d="easy"><b>😊 简单</b><span>AI 会犯错乱出牌，休闲练手</span></button>
+      <button data-d="normal" class="rec"><b>🤨 普通</b><span>稳健 AI，认真跟你打</span></button>
+      <button data-d="hard"><b>😈 困难</b><span>AI 会记牌、算牌，专卡你残局</span></button>
+    </div>
+    <div class="gs2">积分自动保存 · 顶栏「易/中/难」可随时切换</div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script src="./ddz-core.js"></script>
@@ -251,6 +302,8 @@
     passes: 0,
     mult: 1,
     plays: [0, 0, 0],         // 各家出牌次数（判断春天）
+    playedCards: [],          // 已打出的所有牌（困难 AI 记牌用）
+    difficulty: 'normal',
     selected: new Set(),
     hintOpts: null, hintIdx: 0,
     scores: [0, 0, 0],
@@ -258,6 +311,7 @@
   };
 
   try { G.scores = JSON.parse(localStorage.getItem('ddz_scores')) || [0, 0, 0]; } catch (e) {}
+  try { G.difficulty = localStorage.getItem('ddz_diff') || 'normal'; } catch (e) {}
   const saveScores = () => { try { localStorage.setItem('ddz_scores', JSON.stringify(G.scores)); } catch (e) {} };
 
   const NAMES = ['你', '电脑·甲', '电脑·乙'];
@@ -361,6 +415,7 @@
     G.landlord = -1; G.maxBid = 0; G.bidder = -1; G.bid = 0;
     G.turn = -1; G.last = { idx: -1, combo: null, cards: [] };
     G.passes = 0; G.mult = 1; G.plays = [0, 0, 0];
+    G.playedCards = [];
     G.selected.clear(); G.hintOpts = null;
     G.phase = 'bid';
     $('overlay').classList.remove('show');
@@ -384,7 +439,9 @@
 
   function aiBid() {
     if (G.phase !== 'bid') return;
-    const score = D.bidScore(G.hands[G.bidTurn]);
+    let score = D.bidScore(G.hands[G.bidTurn]);
+    if (G.difficulty === 'easy') score += Math.random() * 6 - 3;  // 简单 AI 乱叫
+    else if (G.difficulty === 'hard') score += 0.5;               // 困难 AI 略激进
     let v = D.bidFromScore(score);
     if (v <= G.maxBid) v = 0;
     setBubble(G.bidTurn, v === 0 ? '不叫' : v + ' 分');
@@ -439,6 +496,8 @@
       handLens: G.hands.map(h => h.length),
       last: G.last.combo ? { idx: G.last.idx, combo: G.last.combo, cards: G.last.cards } : null,
       hand,
+      difficulty: G.difficulty,
+      playedCards: G.playedCards,
     });
     if (play) doPlay(G.turn, play.cards);
     else doPass(G.turn);
@@ -455,6 +514,7 @@
     G.last = { idx, combo, cards };
     G.passes = 0;
     G.plays[idx]++;
+    G.playedCards.push(...cards);
     G.selected.clear();
     G.hintOpts = null;
     setBubble(idx, '');
@@ -554,8 +614,30 @@
   }
 
   /* ================= 绑定与启动 ================= */
+  const DIFF_NAMES = { easy: '简单', normal: '普通', hard: '困难' };
+  function setDiff(d) {
+    G.difficulty = d;
+    try { localStorage.setItem('ddz_diff', d); } catch (e) {}
+    $('diffSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === d));
+    if (G.phase === 'play') toast(`难度已设为「${DIFF_NAMES[d]}」，下一局生效`);
+  }
+
+  $('diffSeg').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) setDiff(b.dataset.d);
+  });
+
+  $('startOverlay').addEventListener('click', e => {
+    const b = e.target.closest('button[data-d]');
+    if (!b) return;
+    setDiff(b.dataset.d);
+    $('startOverlay').style.display = 'none';
+    newGame();
+  });
+
   $('btnNew').addEventListener('click', () => { if (!G.lock) newGame(); });
   $('btnAgain').addEventListener('click', newGame);
+  setDiff(G.difficulty);
   newGame();
 })();
 </script>

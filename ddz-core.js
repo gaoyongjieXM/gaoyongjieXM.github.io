@@ -384,9 +384,130 @@ function aiDecide(ctx) {
   return null;
 }
 
+/** 统计"还没见过"的牌：全副牌 - 我的手牌 - 已打出的牌 */
+function countUnseen(hand, playedCards) {
+  const unseen = new Map();
+  for (let r = 3; r <= 15; r++) unseen.set(r, 4);
+  unseen.set(16, 1);
+  unseen.set(17, 1);
+  const takeOut = c => unseen.set(c.r, (unseen.get(c.r) || 0) - 1);
+  for (const c of hand) takeOut(c);
+  for (const c of playedCards || []) takeOut(c);
+  return unseen;
+}
+
+/** 判断领出的一手牌对手是否压不住（基于 unseen 剩牌推算） */
+function leadLocked(combo, unseen) {
+  const cnt = r => unseen.get(r) || 0;
+  const hasSeq = (f, len, above) => {
+    for (let s = above + 1; s + len - 1 <= 14; s++) {
+      let ok = true;
+      for (let r = s; r < s + len; r++) if (cnt(r) < f) { ok = false; break; }
+      if (ok) return true;
+    }
+    return false;
+  };
+  switch (combo.type) {
+    case 'single':
+      for (let r = combo.rank + 1; r <= 17; r++) if (cnt(r) > 0) return false;
+      return true;
+    case 'pair':
+      for (let r = combo.rank + 1; r <= 15; r++) if (cnt(r) >= 2) return false;
+      return true;
+    case 'trio': case 'trio1': case 'trio2':
+      for (let r = combo.rank + 1; r <= 15; r++) if (cnt(r) >= 3) return false;
+      return true;
+    case 'straight': return !hasSeq(1, combo.len, combo.rank);
+    case 'pairSeq': return !hasSeq(2, combo.len, combo.rank);
+    case 'plane': case 'plane1': case 'plane2': return !hasSeq(3, combo.len, combo.rank);
+    case 'bomb': {
+      for (let r = combo.rank + 1; r <= 15; r++) if (cnt(r) === 4) return false;
+      if (cnt(16) && cnt(17)) return false;
+      return true;
+    }
+    default: return false;
+  }
+}
+
+/**
+ * AI 决策入口
+ * ctx = { me, landlord, lastIdx, handLens:[..3], last, hand,
+ *         difficulty: 'easy'|'normal'|'hard', playedCards:[...] }
+ * 返回 {cards, combo} 或 null（不出）
+ */
+function aiDecide(ctx) {
+  const { me, landlord, lastIdx, handLens, last, hand } = ctx;
+  const diff = ctx.difficulty || 'normal';
+
+  if (!last || !last.combo) {
+    const opts = genLead(hand);
+    if (!opts.length) return null;
+    if (diff === 'easy') {
+      const nonBomb = opts.filter(o => !isBombType(o.combo.type));
+      const pool = nonBomb.length ? nonBomb : opts;
+      return pool[Math.floor(Math.random() * pool.length)]; // 随机乱出
+    }
+    if (diff === 'hard') {
+      const unseen = countUnseen(hand, ctx.playedCards);
+      const locked = opts.find(o => leadLocked(o.combo, unseen));
+      if (locked) return locked; // 对手压不住的牌直接甩
+      return opts[0];
+    }
+    return opts[0];
+  }
+
+  const all = genFollow(hand, last);
+  if (!all.length) return null;
+
+  // 能一手出完直接赢（任何难度都不会放跑赢牌）
+  const finish = all.find(o => o.cards.length === hand.length);
+  if (finish) return finish;
+
+  if (diff === 'easy') {
+    if (Math.random() < 0.12) return null; // 明明能管却失误放过
+    const nonBomb = all.filter(o => !isBombType(o.combo.type));
+    if (!nonBomb.length) {
+      const bombs = all.filter(o => o.combo.type === 'bomb');
+      return bombs.length && Math.random() < 0.4 ? bombs[0] : null; // 乱炸
+    }
+    if (nonBomb.length > 1 && Math.random() < 0.4)
+      return nonBomb[1 + Math.floor(Math.random() * (nonBomb.length - 1))]; // 用大牌管小牌
+    return nonBomb[0];
+  }
+
+  const iAmFarmer = me !== landlord;
+  const lastIsTeammate = iAmFarmer && lastIdx !== landlord && lastIdx !== me;
+
+  if (lastIsTeammate) return null; // 农民不压队友
+
+  const normal = all.filter(o => !isBombType(o.combo.type));
+  const bombs = all.filter(o => isBombType(o.combo.type));
+  const enemyLens = iAmFarmer ? [handLens[landlord]]
+                              : [0, 1, 2].filter(i => i !== landlord).map(i => handLens[i]);
+  const enemyMin = Math.min(...enemyLens);
+
+  if (normal.length) {
+    if (diff === 'hard') {
+      // 卡残局：敌方下家只剩 1~2 张且当前是单/对，出最大的卡死他
+      const nextIdx = (me + 1) % 3;
+      const nextIsEnemy = iAmFarmer ? nextIdx === landlord : true;
+      const t = last.combo.type;
+      if (nextIsEnemy && handLens[nextIdx] <= 2 && (t === 'single' || t === 'pair'))
+        return normal[normal.length - 1];
+    }
+    return normal[0];
+  }
+
+  // 只剩炸弹能压：敌方快出完、或自己牌很少时才舍得炸
+  if (bombs.length && (enemyMin <= 2 || hand.length <= 6)) return bombs[0];
+  if (diff === 'hard' && bombs.length && enemyMin <= 4) return bombs[0];
+  return null;
+}
+
 const DDZ = {
   SUITS, rankName, makeDeck, shuffle, sortByR, counts,
   parseHand, beats, isBombType, genFollow, genLead, bidScore, bidFromScore, aiDecide,
+  countUnseen, leadLocked,
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DDZ;

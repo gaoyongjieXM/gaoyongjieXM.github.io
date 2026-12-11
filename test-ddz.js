@@ -76,7 +76,7 @@ ok(!b(T([9, 9, 9, 9]), T([16, 17])), '炸弹不压王炸');
 ok(b(T([5, 5, 5, 6, 6, 6]), T([4, 4, 4, 5, 5, 5])), '飞机比点数');
 
 /* ---------- 完整对局模拟 ---------- */
-function simulateGame() {
+function simulateGame(difficulty) {
   const deck = DDZ.shuffle(DDZ.makeDeck());
   const hands = [deck.slice(0, 17), deck.slice(17, 34), deck.slice(34, 51)];
   const bottom = deck.slice(51);
@@ -84,7 +84,10 @@ function simulateGame() {
   // 叫分
   let maxBid = 0, landlord = -1;
   for (let i = 0; i < 3; i++) {
-    const bid = DDZ.bidFromScore(DDZ.bidScore(hands[i]));
+    let s = DDZ.bidScore(hands[i]);
+    if (difficulty === 'easy') s += Math.random() * 6 - 3;
+    else if (difficulty === 'hard') s += 0.5;
+    const bid = DDZ.bidFromScore(s);
     if (bid > maxBid) { maxBid = bid; landlord = i; }
   }
   if (maxBid === 0) return { redeal: true }; // 重新发牌
@@ -92,6 +95,7 @@ function simulateGame() {
 
   // 出牌循环
   const last = { idx: -1, combo: null, cards: [] };
+  const playedCards = [];
   let passes = 0, turn = landlord, steps = 0;
   const lens = () => hands.map(h => h.length);
 
@@ -100,10 +104,10 @@ function simulateGame() {
     let play = null;
     if (last.combo && passes >= 2) { last.combo = null; last.idx = -1; last.cards = []; passes = 0; }
 
-    const opts = last.combo ? DDZ.genFollow(hands[turn], last) : DDZ.genLead(hands[turn]);
     play = DDZ.aiDecide({
       me: turn, landlord, lastIdx: last.idx,
       handLens: lens(), last: last.combo ? last : null, hand: hands[turn],
+      difficulty, playedCards,
     });
 
     if (play) {
@@ -119,6 +123,7 @@ function simulateGame() {
         if (k < 0) throw new Error('打出了手里没有的牌');
         hands[turn].splice(k, 1);
       }
+      playedCards.push(...play.cards);
       last.idx = turn; last.combo = combo; last.cards = play.cards; passes = 0;
     } else {
       if (!last.combo) throw new Error('自由出牌不能不出');
@@ -130,26 +135,29 @@ function simulateGame() {
   throw new Error('不可达');
 }
 
-/* ---------- 跑 500 局 ---------- */
-let redeals = 0, wins = [0, 0, 0], maxSteps = 0, errors = 0;
+/* ---------- 各难度跑 300 局 ---------- */
+let failedSim = 0;
 const t0 = Date.now();
-for (let g = 0; g < 500; g++) {
-  try {
-    const r = simulateGame();
-    if (r.redeal) { redeals++; g--; continue; } // 重发不算局数
-    wins[r.winner]++;
-    if (r.steps > maxSteps) maxSteps = r.steps;
-  } catch (e) {
-    errors++;
-    console.log(`✗ 第${g}局出错: ${e.message}`);
-    if (errors > 5) break;
+for (const diff of ['easy', 'normal', 'hard']) {
+  let redeals = 0, wins = [0, 0, 0], maxSteps = 0, errors = 0;
+  for (let g = 0; g < 300; g++) {
+    try {
+      const r = simulateGame(diff);
+      if (r.redeal) { redeals++; g--; continue; }
+      wins[r.winner]++;
+      if (r.steps > maxSteps) maxSteps = r.steps;
+    } catch (e) {
+      errors++; failedSim++;
+      console.log(`✗ [${diff}] 第${g}局出错: ${e.message}`);
+      if (errors > 3) break;
+    }
   }
+  console.log(`[${diff}] 完成 ${300 - errors} 局 / 胜场 P0:${wins[0]} P1:${wins[1]} P2:${wins[2]} / 最长 ${maxSteps} 步`);
 }
 const secs = ((Date.now() - t0) / 1000).toFixed(1);
 
 console.log('---------------- 模拟结果 ----------------');
-console.log(`完成 ${500 - errors} 局 / 用时 ${secs}s / 全叫庄重发 ${redeals} 次`);
-console.log(`胜场分布 P0:${wins[0]} P1:${wins[1]} P2:${wins[2]} / 单局最长 ${maxSteps} 步`);
+console.log(`用时 ${secs}s / 模拟错误 ${failedSim} 次`);
 console.log(`单元用例: ${passed} 通过, ${failed} 失败`);
-if (failed === 0 && errors === 0) console.log('✅ 全部测试通过');
+if (failed === 0 && failedSim === 0) console.log('✅ 全部测试通过');
 else { console.log('❌ 存在失败项'); process.exit(1); }
