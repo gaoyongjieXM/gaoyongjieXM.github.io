@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yongjie Gao · 个人主页</title>
+<!-- 浏览器标签页小图标（emoji） -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👋</text></svg>">
+<style>
+  /* ============ 基础设置 ============ */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #e6e9f2;
+    background: #0b1020;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 70% -10%, rgba(0, 137, 123, .25), transparent),
+      radial-gradient(ellipse 60% 50% at 10% 110%, rgba(59, 130, 246, .15), transparent);
+    padding: 24px;
+  }
+
+  /* ============ 主卡片 ============ */
+  .card {
+    width: 100%;
+    max-width: 560px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 24px;
+    padding: 48px 40px;
+    text-align: center;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+  }
+
+  /* 进场动画 */
+  .card > * {
+    opacity: 0;
+    animation: fadeUp .7s ease forwards;
+  }
+  .card > *:nth-child(1) { animation-delay: .05s; }
+  .card > *:nth-child(2) { animation-delay: .15s; }
+  .card > *:nth-child(3) { animation-delay: .25s; }
+  .card > *:nth-child(4) { animation-delay: .35s; }
+  .card > *:nth-child(5) { animation-delay: .45s; }
+  .card > *:nth-child(6) { animation-delay: .55s; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* ============ 头像 ============ */
+  .avatar {
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #00897b, #4db6ac);
+    box-shadow: 0 8px 24px rgba(0, 137, 123, .4);
+  }
+
+  h1 {
+    font-size: 28px;
+    letter-spacing: .5px;
+  }
+
+  .tagline {
+    margin-top: 8px;
+    color: #4db6ac;
+    font-size: 15px;
+  }
+
+  /* ============ 自我介绍 ============ */
+  .about {
+    margin: 20px auto 0;
+    max-width: 400px;
+    line-height: 1.8;
+    color: #b8c0d0;
+    font-size: 15px;
+  }
+
+  /* ============ 技能标签 ============ */
+  .skills {
+    margin-top: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .skills span {
+    padding: 7px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    background: rgba(77, 182, 172, .12);
+    border: 1px solid rgba(77, 182, 172, .25);
+    color: #7fd8cd;
+    transition: transform .2s ease, background .2s ease;
+  }
+  .skills span:hover {
+    transform: translateY(-2px);
+    background: rgba(77, 182, 172, .2);
+  }
+
+  /* ============ 联系方式 ============ */
+  .links {
+    margin-top: 28px;
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 22px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-size: 14px;
+    color: #e6e9f2;
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(255, 255, 255, .1);
+    transition: transform .2s ease, border-color .2s ease, background .2s ease;
+  }
+  .links a:hover {
+    transform: translateY(-2px);
+    border-color: rgba(77, 182, 172, .5);
+    background: rgba(77, 182, 172, .1);
+  }
+
+  footer {
+    margin-top: 28px;
+    color: #5a6478;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  /* 手机上缩小留白 */
+  @media (max-width: 480px) {
+    .card { padding: 36px 22px; }
+    h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ✏️ 想改什么就改这里：名字、介绍、技能、链接都在下面 -->
+
+  <main class="card">
+    <!-- 头像圆圈里的字母，可以换成你的名字首字 -->
+    <div class="avatar">Y</div>
+
+    <h1>Yongjie Gao</h1>
+
+    <!-- 一句话介绍 -->
+    <p class="tagline">开发者 · 爱折腾各种小工具</p>
+
+    <!-- 自我介绍 -->
+    <p class="about">
+      你好！我是永杰，一名喜欢写代码的开发者。
+      平时喜欢做一些实用的小软件，解决生活中的小问题。
+      这个网站是我的个人主页，欢迎常来逛逛。
+    </p>
+
+    <!-- 技能标签，想加就复制一行 <span>xx</span> -->
+    <div class="skills">
+      <span>Java</span>
+      <span>Android</span>
+      <span>Git</span>
+      <span>小工具开发</span>
+    </div>
+
+    <!-- 联系方式按钮 -->
+    <div class="links">
+      <a href="https://github.com/gaoyongjieXM" target="_blank">GitHub</a>
+      <a href="mailto:yongjie.gao@northking.net">邮箱</a>
+    </div>
+  </main>
+
+  <footer>© 2026 Yongjie Gao · Built with ❤</footer>
+
+</body>
+</html>
