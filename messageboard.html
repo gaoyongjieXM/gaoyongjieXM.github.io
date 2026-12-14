@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>留言板 · Yongjie Gao</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #e6e9f2;
+    background: #0b1020;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 70% -10%, rgba(0, 137, 123, .25), transparent),
+      radial-gradient(ellipse 60% 50% at 10% 110%, rgba(59, 130, 246, .15), transparent);
+    padding: 28px 16px 60px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+
+  .top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  h1 { font-size: 24px; letter-spacing: 1px; }
+  .top a { color: #4db6ac; font-size: 13px; text-decoration: none; }
+  .top a:hover { text-decoration: underline; }
+  .sub { color: #8a93a8; font-size: 13px; margin-bottom: 20px; }
+
+  /* 服务状态横幅 */
+  #status {
+    display: none; margin-bottom: 18px; padding: 12px 16px;
+    border-radius: 12px; font-size: 13px; line-height: 1.8;
+    background: rgba(255, 193, 7, .1); border: 1px solid rgba(255, 193, 7, .35); color: #ffe082;
+  }
+  #status.show { display: block; }
+  #status code { background: rgba(0,0,0,.3); padding: 1px 6px; border-radius: 5px; }
+
+  /* 留言表单 */
+  .form-card, .msg-card {
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .form-card input, .form-card textarea {
+    width: 100%; background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+    color: #e6e9f2; font-size: 14px; padding: 10px 14px;
+    font-family: inherit; resize: vertical;
+  }
+  .form-card input:focus, .form-card textarea:focus {
+    outline: none; border-color: rgba(77, 182, 172, .6);
+  }
+  .form-card input { margin-bottom: 10px; }
+  .form-card textarea { min-height: 90px; }
+  .form-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .hint { color: #5a6478; font-size: 12px; }
+  #submitBtn {
+    border: none; border-radius: 10px; padding: 9px 30px;
+    background: linear-gradient(135deg, #00897b, #4db6ac);
+    color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  #submitBtn:disabled { opacity: .5; cursor: default; }
+
+  /* 留言列表 */
+  .msg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .msg-avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px; color: #fff;
+    background: linear-gradient(135deg, #00897b, #4db6ac);
+  }
+  .msg-name { font-weight: 700; font-size: 14px; }
+  .msg-time { color: #5a6478; font-size: 12px; margin-left: auto; }
+  .msg-content { line-height: 1.8; color: #c3cad9; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .empty { text-align: center; color: #5a6478; padding: 40px 0; font-size: 14px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%);
+    background: rgba(0,0,0,.8); color: #fff; padding: 10px 22px;
+    border-radius: 20px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>💬 留言板</h1>
+    <a href="./index.html">← 返回主页</a>
+  </div>
+  <p class="sub">给我留句话吧，每一条我都会看到。</p>
+
+  <!-- 后端未连接时的提示 -->
+  <div id="status">
+    ⚠️ 留言板服务还没连接上。<br>
+    这个页面的留言数据由 Java Spring 后端提供，需要在本机运行后端：
+    <code>cd D:/workspace/prepaid/guestbook-backend</code> 后执行
+    <code>java -jar target/guestbook-0.0.1.jar</code>（详见该目录 README），然后刷新本页。
+  </div>
+
+  <div class="form-card">
+    <input id="name" maxlength="20" placeholder="你的昵称（可不填，默认匿名）">
+    <textarea id="content" maxlength="200" placeholder="写点什么…（最多 200 字）"></textarea>
+    <div class="form-foot">
+      <span class="hint">留言保存在服务器数据库中</span>
+      <button id="submitBtn">发表留言</button>
+    </div>
+  </div>
+
+  <div id="list"><div class="empty">加载中…</div></div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  // 后端地址：以后部署到服务器时，把 localhost 换成服务器地址即可
+  const API = 'http://localhost:8080/api/messages';
+  const $ = id => document.getElementById(id);
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // 防 XSS：把留言内容里的 HTML 字符转义后再插入页面
+  function esc(s) {
+    return s.replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function render(list) {
+    if (!list.length) {
+      $('list').innerHTML = '<div class="empty">还没有人留言，来抢沙发！</div>';
+      return;
+    }
+    $('list').innerHTML = list.map(m => `
+      <div class="msg-card">
+        <div class="msg-head">
+          <div class="msg-avatar">${esc((m.name || '匿')[0].toUpperCase())}</div>
+          <span class="msg-name">${esc(m.name)}</span>
+          <span class="msg-time">${esc(m.createTime)}</span>
+        </div>
+        <div class="msg-content">${esc(m.content)}</div>
+      </div>`).join('');
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(API);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      render(await res.json());
+      $('status').classList.remove('show');
+    } catch (e) {
+      $('list').innerHTML = '';
+      $('status').classList.add('show');
+    }
+  }
+
+  $('submitBtn').addEventListener('click', async () => {
+    const content = $('content').value.trim();
+    const name = $('name').value.trim();
+    if (!content) { toast('留言内容不能为空'); return; }
+    $('submitBtn').disabled = true;
+    try {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, content })
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        toast(body.error || '发表失败');
+        return;
+      }
+      const msg = await res.json();
+      const first = document.querySelector('.msg-card');
+      const tmp = document.createElement('div');
+      tmp.innerHTML = `
+        <div class="msg-card">
+          <div class="msg-head">
+            <div class="msg-avatar">${esc((msg.name || '匿')[0].toUpperCase())}</div>
+            <span class="msg-name">${esc(msg.name)}</span>
+            <span class="msg-time">${esc(msg.createTime)}</span>
+          </div>
+          <div class="msg-content">${esc(msg.content)}</div>
+        </div>`;
+      if (first) first.before(tmp.firstChild);
+      else { $('list').innerHTML = ''; $('list').appendChild(tmp.firstChild); }
+      $('content').value = '';
+      toast('留言成功 ✓');
+    } catch (e) {
+      toast('服务未连接，留言没发出去');
+    } finally {
+      $('submitBtn').disabled = false;
+    }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
